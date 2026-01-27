@@ -3,10 +3,14 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
+from dotenv import load_dotenv
 import json
 import random
+import os
+from google import genai
 from pathlib import Path
 
+load_dotenv()
 limiter = Limiter(key_func=get_remote_address)
 
 app = FastAPI(
@@ -27,6 +31,8 @@ def load_quotes():
 
 quotes = load_quotes()["quotes"]
 
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+
 @app.get("/", response_class=HTMLResponse)
 def get_index(request: Request):
     return HTMLResponse(content="<h1>Brainrot API</h1>")
@@ -38,6 +44,14 @@ def get_quote(request: Request):
     return JSONResponse({
         "quote": quote
         })
+
+@app.get("/ai-brainrot", response_class=JSONResponse)
+@limiter.limit("10 per minute")
+def generate_quote(request: Request):
+    quote = client.models.generate_content(model="gemini-3-flash-preview", contents="Generate a Gen-Z brainrot quote")
+    return {
+        "quote": quote.text
+        }
 
 if __name__ == "__main__":
     import uvicorn
