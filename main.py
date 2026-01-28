@@ -11,6 +11,10 @@ from google import genai
 from pathlib import Path
 
 load_dotenv()
+gemini_key = os.getenv("GEMINI_API_KEY")
+if not gemini_key:
+    raise RuntimeError("GEMINI_API_KEY is not set")
+
 limiter = Limiter(key_func=get_remote_address)
 
 app = FastAPI(
@@ -31,7 +35,7 @@ def load_quotes():
 
 quotes = load_quotes()["quotes"]
 
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+client = genai.Client(api_key=gemini_key)
 
 @app.get("/", response_class=HTMLResponse)
 def get_index(request: Request):
@@ -48,10 +52,17 @@ def get_quote(request: Request):
 @app.get("/ai-brainrot", response_class=JSONResponse)
 @limiter.limit("10 per minute")
 def generate_quote(request: Request):
-    quote = client.models.generate_content(model="gemini-3-flash-preview", contents="Generate a Gen-Z brainrot quote")
-    return {
-        "quote": quote.text
-        }
+    try:
+        response = client.models.generate_content(
+            model="gemini-3-flash-preview",
+            contents="Generate a Gen-Z brainrot quote",
+        )
+        text = getattr(response, "text", None)
+        if not text:
+            raise ValueError("Empty response from GenAI")
+        return {"quote": text}
+    except Exception:
+        return JSONResponse(status_code=502, content={"error": "AI provider error"})
 
 if __name__ == "__main__":
     import uvicorn
