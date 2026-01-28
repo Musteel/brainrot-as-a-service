@@ -85,7 +85,7 @@ curl http://127.0.0.1:8000/ai-brainrot
 
 ## Project Structure
 
-```
+```text
 brainrot-as-a-service/
 ├── main.py           # FastAPI application
 ├── quotes.json       # Static quote collection (100+ quotes)
